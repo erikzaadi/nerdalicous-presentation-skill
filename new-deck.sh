@@ -2,10 +2,18 @@
 # Creates a new Slidev deck from this skill's templates, scripts and kit.
 #
 #   ./new-deck.sh my-talk                      # creates ./my-talk and runs npm install
+#   ./new-deck.sh                              # scaffolds into the current folder (same as "."); its name is the deck's name
+#   ./new-deck.sh .                            # the same, explicitly
 #   ./new-deck.sh my-talk --no-install         # copy only
 #   ./new-deck.sh my-talk --host github-pages  # also add a hosting setup (references/hosting.md)
+#
+# Use "." from inside a talk's own folder: a deploy script that takes the slug from the folder
+# name then sees the talk's name, not a subfolder's. In place, the stubs of a shared template/
+# setup (presentation.md, index.html, images/avatar.png, CLAUDE.md, themes and layouts
+# symlinks) are left alone; anything else already in the folder makes the script stop.
 set -euo pipefail
 
+origin=$(pwd -P)
 skill_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # Each folder in templates/hosting/ is a --host option, unless it has a .not-ready marker
 # (a template that still has to pass its tests on a real repo; references/hosting.md says how
@@ -18,13 +26,16 @@ done
 
 usage() {
   local choices=${hosts% }
-  echo "Usage: $0 <deck-dir> [--no-install] [--host ${choices// /|}]" >&2
+  echo "Usage: $0 [deck-dir] [--no-install] [--host ${choices// /|}]" >&2
   exit 1
 }
 
-[[ $# -ge 1 && $1 != -* ]] || usage
-deck=$1
-shift
+# The deck folder is optional and defaults to the current one; a name given wins over that
+deck=.
+if [[ $# -ge 1 && $1 != -* ]]; then
+  deck=$1
+  shift
+fi
 install=true
 host=""
 while [[ $# -gt 0 ]]; do
@@ -45,13 +56,44 @@ if [[ -n $host && " $hosts" != *" $host "* ]]; then
   exit 1
 fi
 
-if [[ -e $deck && -n $(ls -A "$deck") ]]; then
-  echo "$deck already exists and isn't empty; pick a new folder." >&2
+# Stubs from the shared template/ setup, which may already sit in a talk folder
+is_template_stub() {
+  case $1 in
+    presentation.md | index.html | CLAUDE.md | images | themes | layouts | .DS_Store) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+if [[ -e $deck && ! -d $deck ]]; then
+  echo "$deck exists and isn't a folder." >&2
   exit 1
+fi
+if [[ -d $deck ]]; then
+  blockers=()
+  shopt -s nullglob dotglob
+  for entry in "$deck"/*; do
+    name=${entry##*/}
+    if [[ $name == images && ! -L $entry ]]; then
+      # images/ is fine when it only holds the template's avatar
+      for img in "$entry"/* "$entry"/.[!.]*; do
+        [[ -e $img || -L $img ]] || continue
+        [[ ${img##*/} == avatar.png ]] || blockers+=("images/${img##*/}")
+      done
+    elif ! is_template_stub "$name"; then
+      blockers+=("$name")
+    fi
+  done
+  shopt -u nullglob dotglob
+  if (( ${#blockers[@]} > 0 )); then
+    echo "$deck isn't empty; it holds ${blockers[*]} besides the template stubs. Pick a new folder, or clear those out." >&2
+    exit 1
+  fi
 fi
 
 mkdir -p "$deck"
 cd "$deck"
+in_place=false
+[[ $deck == . || $(pwd -P) == "$origin" ]] && in_place=true
 
 cp -r "$skill_dir/scripts" .
 cp -r "$skill_dir/references/kit/components" "$skill_dir/references/kit/utils" "$skill_dir/references/kit/styles" .
@@ -122,7 +164,7 @@ if $install; then
     fi
   fi
   if (( $(node_major) < 24 )); then
-    echo "Slidev here needs Node 24 or newer (found $(node_major)). Switch with your version manager in $deck, then run 'npm install && npx playwright install chromium'." >&2
+    echo "Slidev here needs Node 24 or newer (found $(node_major)). Switch with your version manager in $(pwd), then run 'npm install && npx playwright install chromium'." >&2
     exit 1
   fi
   npm install
@@ -132,7 +174,7 @@ if $install; then
 fi
 
 if [[ -n $switched ]]; then
-  echo "Your shell's default Node is older than 24; this script switched with '$switched'. Run '$switched' in $deck before npm commands."
+  echo "Your shell's default Node is older than 24; this script switched with '$switched'. Run '$switched' in $(pwd) before npm commands."
 fi
 case $host in
   github-pages)
@@ -146,5 +188,10 @@ case $host in
     echo "  The static build includes your speaker notes; see references/hosting.md in the skill."
     ;;
 esac
-echo "Next: cd $deck && ${switched:+$switched && }npm run dev"
-echo "Then start your agent in $deck, so it connects to the deck's slidev MCP server."
+if $in_place; then
+  echo "Next: ${switched:+$switched && }npm run dev"
+  echo "Then start your agent in $(pwd), so it connects to the deck's slidev MCP server."
+else
+  echo "Next: cd $deck && ${switched:+$switched && }npm run dev"
+  echo "Then start your agent in $deck, so it connects to the deck's slidev MCP server."
+fi

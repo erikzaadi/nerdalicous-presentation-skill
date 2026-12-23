@@ -19,7 +19,9 @@ This is your north star for any slide deck with Erik's name on it. The goal is n
 
 **Draft order: story first.** The first pass uses visual placeholders (image prompts, GIF and meme placeholders) and plain Mermaid diagrams, so the flow is cheap to review and reshuffle. Generated images, picked GIFs, memes and native diagrams come after Erik agrees the flow, and image generation and GIF search run only when he opts in.
 
-**New Slidev deck.** Run this skill's `new-deck.sh <deck-dir>` (`--no-install` to only copy). It copies `scripts/`, the kit (`references/kit/` components, utils and styles) and the templates into a new folder, downloads the fin GIF into `public/images/`, runs `npm install`, and installs Chromium for the notes PDF. It refuses a folder that isn't empty.
+**New Slidev deck.** Run this skill's `new-deck.sh [deck-dir]` (the folder defaults to the current one; `--no-install` to only copy). It copies `scripts/`, the kit (`references/kit/` components, utils and styles) and the templates into the folder, downloads the fin GIF into `public/images/`, runs `npm install`, and installs Chromium for the notes PDF. It refuses a folder that isn't empty.
+
+**Scaffold in the talk's own folder.** If the current folder is the talk's folder (for example `~/Documents/Presentations/<talk>`), run `new-deck.sh` (the folder defaults to `.`; a name you pass takes priority) and never add a subfolder such as `deck/`: the folder name is the deploy path (the S3 slug, the `--base`) and the README heading. Only pass a new name when the current folder is a parent that should hold the talk. Stubs from the shared `template/` setup (`presentation.md`, `index.html`, `images/avatar.png`, `CLAUDE.md`, `themes` and `layouts` symlinks) are expected in a talk folder: `new-deck.sh .` leaves them alone, and stops only if something else is in the way.
 
 It also picks a free port (3100–3999) for the deck's `npm run dev`, and writes MCP configs for Slidev's built-in server at `http://localhost:<port>/__mcp` as `slidev`: `.mcp.json` (Claude Code), `.cursor/mcp.json` (Cursor) and `.codex/config.toml` (Codex; trusted projects only).
 
