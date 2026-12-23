@@ -116,7 +116,9 @@ Ask your agent to start a deck, or run the script yourself. You need Node 24 or 
 cd my-talk && npm run dev
 ```
 
-`new-deck.sh` creates the folder, copies in the scripts, the kit and the templates (including a deck `README.md` headed with the folder name, which the agent tops with a pun), downloads the closing GIF, and runs `npm install`. It also installs Chromium for the notes PDF, since newer npm versions skip `playwright-chromium`'s own download. Pass `--no-install` to only copy. It refuses to touch a folder that isn't empty.
+`new-deck.sh` creates the folder, copies in the scripts, the kit and the templates (including a deck `README.md` headed with the folder name, which the agent tops with a pun), downloads the closing GIF, and runs `npm install`. It also installs Chromium for the notes PDF, since newer npm versions skip `playwright-chromium`'s own download. Pass `--no-install` to only copy. It refuses to touch a folder that isn't empty, except for the stubs of a shared `template/` setup (`presentation.md`, `index.html`, `images/avatar.png`, `CLAUDE.md`, `themes` and `layouts`), which it leaves alone.
+
+Already inside the talk's folder? Run `new-deck.sh` (or `new-deck.sh .`) to scaffold there; a folder name you pass takes priority over the current folder instead of in a subfolder. The folder name becomes the README heading and, with `--host s3-cloudfront`, the deploy slug.
 
 Hosting is opt-in. Add `--host github-pages` for a workflow that publishes the deck to GitHub Pages on every push to `main`, or `--host s3-cloudfront` for a deploy script to your own S3 bucket behind CloudFront. [`references/hosting.md`](references/hosting.md) has the one-time setup and the other options.
 
